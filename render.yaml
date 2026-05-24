@@ -1,0 +1,34 @@
+services:
+  - type: web
+    name: grocery-commerce
+    env: node
+    plan: starter
+    buildCommand: npm ci && npm run db:deploy && npm run build
+    startCommand: npm run start
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: grocery-commerce-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: APP_URL
+        sync: false
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: NEXT_PUBLIC_RAZORPAY_KEY_ID
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: NEXT_PUBLIC_GOOGLE_CLIENT_ID
+        sync: false
+      - key: OTP_DEV_MODE
+        value: "false"
+
+databases:
+  - name: grocery-commerce-db
+    plan: starter
+    databaseName: grocery_commerce
+    user: grocery_user

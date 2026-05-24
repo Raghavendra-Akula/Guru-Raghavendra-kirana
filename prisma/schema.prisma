@@ -1,0 +1,242 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  CUSTOMER
+  ADMIN
+  DELIVERY_PARTNER
+}
+
+enum PaymentMethod {
+  COD
+  RAZORPAY
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+enum OrderStatus {
+  PLACED
+  CONFIRMED
+  PACKING
+  READY_FOR_PICKUP
+  ASSIGNED
+  OUT_FOR_DELIVERY
+  DELIVERED
+  CANCELLED
+}
+
+enum PartnerType {
+  OWN_STAFF
+  THIRD_PARTY
+}
+
+enum OtpPurpose {
+  LOGIN
+  PHONE_VERIFY
+}
+
+model User {
+  id             String           @id @default(cuid())
+  name           String?
+  email          String?          @unique
+  phone          String?          @unique
+  passwordHash   String?
+  imageUrl       String?
+  role           Role             @default(CUSTOMER)
+  googleSub      String?          @unique
+  phoneVerified  Boolean          @default(false)
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  addresses      Address[]
+  orders         Order[]          @relation("CustomerOrders")
+  partnerProfile DeliveryPartner?
+  otpCodes       OtpCode[]
+}
+
+model Address {
+  id         String   @id @default(cuid())
+  userId     String
+  label      String   @default("Home")
+  fullName   String
+  phone      String
+  line1      String
+  line2      String?
+  landmark   String?
+  city       String
+  state      String
+  pincode    String
+  latitude   Float?
+  longitude  Float?
+  isDefault  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  orders     Order[]
+
+  @@index([userId])
+}
+
+model Category {
+  id          String    @id @default(cuid())
+  name        String
+  slug        String    @unique
+  description String?
+  imageUrl    String?
+  isActive    Boolean   @default(true)
+  sortOrder   Int       @default(0)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  products    Product[]
+}
+
+model Product {
+  id            String      @id @default(cuid())
+  categoryId    String
+  name          String
+  slug          String      @unique
+  description   String?
+  sku           String?     @unique
+  imageUrl      String?
+  unit          String
+  unitSize      String
+  pricePaise    Int
+  mrpPaise      Int?
+  stockQuantity Int         @default(0)
+  lowStockAt    Int         @default(5)
+  taxPercent    Decimal     @default(0) @db.Decimal(5, 2)
+  isActive      Boolean     @default(true)
+  isFeatured    Boolean     @default(false)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  category      Category    @relation(fields: [categoryId], references: [id])
+  orderItems    OrderItem[]
+
+  @@index([categoryId])
+  @@index([isActive])
+}
+
+model Order {
+  id                String            @id @default(cuid())
+  orderNumber       String            @unique
+  customerId        String
+  addressId         String?
+  addressSnapshot   Json
+  subtotalPaise     Int
+  deliveryFeePaise  Int               @default(0)
+  discountPaise     Int               @default(0)
+  taxPaise          Int               @default(0)
+  totalPaise        Int
+  paymentMethod     PaymentMethod
+  paymentStatus     PaymentStatus     @default(PENDING)
+  status            OrderStatus       @default(PLACED)
+  razorpayOrderId   String?           @unique
+  razorpayPaymentId String?
+  notes             String?
+  assignedPartnerId String?
+  assignedAt        DateTime?
+  deliveredAt       DateTime?
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  customer          User              @relation("CustomerOrders", fields: [customerId], references: [id])
+  address           Address?          @relation(fields: [addressId], references: [id], onDelete: SetNull)
+  assignedPartner   DeliveryPartner?  @relation("AssignedOrders", fields: [assignedPartnerId], references: [id], onDelete: SetNull)
+  items             OrderItem[]
+  assignments       OrderAssignment[]
+  statusEvents      OrderStatusEvent[]
+
+  @@index([customerId])
+  @@index([status])
+  @@index([assignedPartnerId])
+  @@index([createdAt])
+}
+
+model OrderItem {
+  id              String   @id @default(cuid())
+  orderId         String
+  productId       String?
+  productName     String
+  productSku      String?
+  unit            String
+  pricePaise      Int
+  quantity        Int
+  lineTotalPaise  Int
+  productSnapshot Json?
+  order           Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product         Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@index([productId])
+}
+
+model DeliveryPartner {
+  id              String            @id @default(cuid())
+  userId          String?           @unique
+  name            String
+  phone           String            @unique
+  type            PartnerType       @default(OWN_STAFF)
+  isAvailable     Boolean           @default(true)
+  maxActiveOrders Int               @default(5)
+  currentZone     String?
+  baseLatitude    Float?
+  baseLongitude   Float?
+  vehicleNumber   String?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+  user            User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
+  assignedOrders  Order[]           @relation("AssignedOrders")
+  assignments     OrderAssignment[]
+}
+
+model OrderAssignment {
+  id           String          @id @default(cuid())
+  orderId      String
+  partnerId    String
+  assignedById String?
+  score        Float
+  distanceKm   Float?
+  activeLoad   Int
+  reason       String
+  createdAt    DateTime        @default(now())
+  order        Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  partner      DeliveryPartner @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@index([partnerId])
+}
+
+model OrderStatusEvent {
+  id        String      @id @default(cuid())
+  orderId   String
+  status    OrderStatus
+  note      String?
+  createdAt DateTime    @default(now())
+  order     Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+}
+
+model OtpCode {
+  id         String     @id @default(cuid())
+  userId     String?
+  phone      String
+  codeHash   String
+  purpose    OtpPurpose @default(LOGIN)
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime   @default(now())
+  user       User?      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([phone])
+  @@index([expiresAt])
+}
