@@ -149,7 +149,17 @@ export function CheckoutPage() {
   }, [cart, products]);
 
   const itemCount = cartDetails.lines.reduce((sum, line) => sum + line.quantity, 0);
+  const itemLabel = `${itemCount} ${itemCount === 1 ? "item" : "items"}`;
   const freeDeliveryRemaining = Math.max(0, 49900 - cartDetails.subtotal);
+  const placeOrderLabel = placing
+    ? "Placing order..."
+    : cartDetails.lines.length === 0
+      ? "Cart is empty"
+      : !selectedAddressId
+        ? "Add address to order"
+        : paymentMethod === "COD"
+          ? "Place COD order"
+          : "Pay and place order";
 
   async function addAddress(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -296,7 +306,9 @@ export function CheckoutPage() {
           <div>
             <span className="eyebrow">Secure checkout</span>
             <h1>Place your order</h1>
-            <p className="muted">Review delivery details, payment, and your basket before ordering.</p>
+            <p className="muted">
+              Review delivery details, payment, and your basket before ordering.
+            </p>
           </div>
           <div className="checkout-progress" aria-label="Checkout sections">
             <span className="checkout-step is-active">
@@ -351,7 +363,9 @@ export function CheckoutPage() {
                         <span className="address-choice-body">
                           <span className="address-choice-title">
                             <strong>{address.label}</strong>
-                            {address.isDefault ? <span className="mini-badge">Default</span> : null}
+                            {address.isDefault ? (
+                              <span className="mini-badge">Default</span>
+                            ) : null}
                           </span>
                           <span>
                             {address.fullName} - {address.phone}
@@ -531,7 +545,9 @@ export function CheckoutPage() {
               </div>
 
               <div className="payment-grid">
-                <label className={`payment-choice ${paymentMethod === "COD" ? "is-selected" : ""}`}>
+                <label
+                  className={`payment-choice ${paymentMethod === "COD" ? "is-selected" : ""}`}
+                >
                   <input
                     className="choice-input"
                     type="radio"
@@ -589,7 +605,7 @@ export function CheckoutPage() {
                 <span className="eyebrow">Basket</span>
                 <h2>Order summary</h2>
               </div>
-              <span className="summary-count">{itemCount} items</span>
+              <span className="summary-count">{itemLabel}</span>
             </div>
 
             {error ? <div className="alert">{error}</div> : null}
@@ -640,14 +656,10 @@ export function CheckoutPage() {
               className="btn checkout-place-order"
               type="button"
               onClick={placeOrder}
-              disabled={placing || cartDetails.lines.length === 0}
+              disabled={placing || cartDetails.lines.length === 0 || !selectedAddressId}
             >
               <CreditCard size={18} />
-              {placing
-                ? "Placing order..."
-                : paymentMethod === "COD"
-                  ? "Place COD order"
-                  : "Pay and place order"}
+              {placeOrderLabel}
             </button>
             <Link className="continue-shopping" href="/">
               Continue shopping

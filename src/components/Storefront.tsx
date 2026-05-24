@@ -41,7 +41,8 @@ export function Storefront() {
   const [user, setUser] = useState<User | null>(null);
   const [cart, setCart] = useState<CartLine[]>([]);
   const [categoryId, setCategoryId] = useState("");
-  const [query, setQuery] = useState("");
+  const [searchText, setSearchText] = useState("");
+  const [submittedSearch, setSubmittedSearch] = useState("");
   const [cartOpen, setCartOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -55,21 +56,30 @@ export function Storefront() {
 
   useEffect(() => {
     let active = true;
-    const params = new URLSearchParams();
-    if (categoryId) params.set("categoryId", categoryId);
-    if (query) params.set("q", query);
-
-    setLoading(true);
-    Promise.all([
-      api<CatalogResponse>(`/api/products?${params.toString()}`),
-      api<CategoryResponse>("/api/categories"),
-      api<MeResponse>("/api/auth/me")
-    ])
-      .then(([catalog, categoryData, me]) => {
+    Promise.all([api<CategoryResponse>("/api/categories"), api<MeResponse>("/api/auth/me")])
+      .then(([categoryData, me]) => {
         if (!active) return;
-        setProducts(catalog.products);
         setCategories(categoryData.categories);
         setUser(me.user);
+      })
+      .catch((err: Error) => setError(err.message));
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    const params = new URLSearchParams();
+    if (categoryId) params.set("categoryId", categoryId);
+    if (submittedSearch) params.set("q", submittedSearch);
+
+    setLoading(true);
+    api<CatalogResponse>(`/api/products?${params.toString()}`)
+      .then((catalog) => {
+        if (!active) return;
+        setProducts(catalog.products);
         setError("");
       })
       .catch((err: Error) => setError(err.message))
@@ -78,7 +88,7 @@ export function Storefront() {
     return () => {
       active = false;
     };
-  }, [categoryId, query]);
+  }, [categoryId, submittedSearch]);
 
   const productById = useMemo(
     () => new Map(products.map((product) => [product.id, product])),
@@ -119,6 +129,16 @@ export function Storefront() {
 
   function quantityFor(productId: string) {
     return cart.find((line) => line.productId === productId)?.quantity || 0;
+  }
+
+  function submitSearch(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSubmittedSearch(searchText.trim());
+  }
+
+  function clearSearch() {
+    setSearchText("");
+    setSubmittedSearch("");
   }
 
   const isAdmin = user?.role === "ADMIN";
@@ -177,21 +197,37 @@ export function Storefront() {
               </button>
             ))}
           </div>
-          <label className="search">
-            <span className="sr-only">Search products</span>
-            <div className="icon-text">
+          <form className="search-form" onSubmit={submitSearch}>
+            <label className="search-field">
+              <span className="sr-only">Search products</span>
               <Search size={18} />
               <input
                 className="input"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
+                type="search"
+                value={searchText}
+                onChange={(event) => setSearchText(event.target.value)}
                 placeholder="Search groceries"
               />
-            </div>
-          </label>
+            </label>
+            <button className="btn-secondary" type="submit">
+              <Search size={17} />
+              Search
+            </button>
+            {submittedSearch ? (
+              <button className="btn-secondary" type="button" onClick={clearSearch}>
+                <X size={17} />
+                Clear
+              </button>
+            ) : null}
+          </form>
         </div>
 
         {error ? <div className="alert">{error}</div> : null}
+        {submittedSearch && !loading ? (
+          <p className="muted">
+            Showing results for <strong>{submittedSearch}</strong>
+          </p>
+        ) : null}
         {loading ? <div className="panel">Loading catalog...</div> : null}
 
         <div className="grid">
@@ -263,6 +299,9 @@ export function Storefront() {
             );
           })}
         </div>
+        {!loading && products.length === 0 ? (
+          <div className="panel">No products matched your search.</div>
+        ) : null}
       </main>
 
       {cartOpen && !isAdmin ? (

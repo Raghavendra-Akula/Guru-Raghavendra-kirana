@@ -194,8 +194,21 @@ button {
   box-shadow: 0 0 0 3px rgba(31, 122, 77, 0.14);
 }
 
-.search {
-  width: min(360px, 100%);
+.search-form {
+  display: grid;
+  grid-template-columns: minmax(220px, 360px) auto auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.search-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.search-field .input {
+  min-width: 0;
 }
 
 .btn,
@@ -646,6 +659,12 @@ button {
   background: var(--surface-soft);
 }
 
+.address-choice:focus-within,
+.payment-choice:focus-within {
+  outline: 2px solid rgba(31, 122, 77, 0.38);
+  outline-offset: 2px;
+}
+
 .address-choice.is-selected,
 .payment-choice.is-selected {
   border-color: rgba(31, 122, 77, 0.55);
@@ -1094,5 +1113,10 @@ button {
   .admin-tabs {
     position: static;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .search-form {
+    width: 100%;
+    grid-template-columns: 1fr;
   }
 }
